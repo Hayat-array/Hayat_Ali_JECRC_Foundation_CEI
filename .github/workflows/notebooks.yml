@@ -1,0 +1,31 @@
+name: Notebook JSON validation
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate Jupyter notebook structure
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          notebooks = list(Path(".").rglob("*.ipynb"))
+          print(f"Checking {len(notebooks)} Jupyter notebooks")
+          for path in notebooks:
+              data = json.loads(path.read_text(encoding="utf-8-sig"))
+              assert data.get("nbformat") == 4, f"{path}: expected notebook format 4"
+              assert isinstance(data.get("cells"), list), f"{path}: missing cells"
+              for i, cell in enumerate(data["cells"]):
+                  assert cell.get("cell_type") in {"markdown", "code", "raw"}, f"{path}: invalid cell {i}"
+                  assert isinstance(cell.get("source"), (list, str)), f"{path}: invalid source in cell {i}"
+              print(f"OK: {path}")
+          PY
